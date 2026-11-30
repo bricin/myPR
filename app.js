@@ -1,7 +1,7 @@
-import {estimate, rounded, liftKey, parseBackup, validate, liftDate, localDate, DEFAULT_RECENT_DAYS, recentDays, recentRecords, recentSummary} from './core.js';
-import {loadRecords, storeRecords, loadPreferences, storePreferences} from './storage.js';
+import {estimate, rounded, liftKey, parseBackup, validate, liftDate, localDate, DEFAULT_RECENT_DAYS, recentDays, recentRecords, recentSummary, liftSuggestions, recordDay} from './core.js';
+import {loadRecords, storeRecords, loadPreferences, storePreferences, updateRecord} from './storage.js';
 const $ = id => document.getElementById(id);
-let records = [], prefs = loadPreferences(), storageBroken = false;
+let records = [], prefs = loadPreferences(), storageBroken = false, editingRecord = null, saving = false;
 try{prefs.recentDays=recentDays(prefs.recentDays ?? DEFAULT_RECENT_DAYS);}catch{prefs.recentDays=DEFAULT_RECENT_DAYS;}
 const formatRecordDate = r => new Date(r.performedOn ? r.performedOn+'T12:00:00' : r.createdAt).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
 const fmt = n => new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(n);
@@ -18,8 +18,7 @@ function render() {
     names.forEach(([key,name]) => select.append(new Option(name,key)));
     if (names.some(([key])=>key===old)) select.value=old;
   }
-  const defaults = ['Back squat','Bench press','Deadlift','Overhead press','Front squat'];
-  $('lifts').replaceChildren(...[...new Set([...defaults,...names.map(n=>n[1])])].map(name=>new Option(name)));
+  if(document.activeElement===$('lift'))showSuggestions();
   renderNumbers(); renderHistory();
 }
 function renderNumbers() {
@@ -56,6 +55,9 @@ function renderHistory() {
     right.append(element('div',`${fmt(r.weight)} lb · ${r.sets} × ${r.reps}`,'load'));
     const est=estimate(r.weight,r.reps,$('formula').value);
     right.append(element('p',r.reps===1 ? 'Actual 1RM' : est===null ? 'Estimate excluded: over 10 reps' : `Est. 1RM ${fmt(est)} lb`));
+    const edit=element('button','Edit','quiet edit-record');edit.type='button';
+    edit.setAttribute('aria-label',`Edit ${r.lift}, ${fmt(r.weight)} lb, ${formatRecordDate(r)}`);
+    edit.onclick=()=>beginEdit(r);right.append(edit);
     item.append(left,right);$('history').append(item);
   }
 }
@@ -89,6 +91,55 @@ function previewEntry() {
   const w=Number($('weight').value), reps=Number($('reps').value), value=estimate(w,reps,$('formula').value);
   $('entry-preview').textContent = w>0 && reps>0 ? reps===1 ? `Actual 1RM: ${fmt(w)} lb` : value===null ? 'Saved in history; estimates are limited to 2–10 reps.' : `Estimated 1RM: ${fmt(value)} lb · ${$('formula').value==='epley'?'Epley':'Brzycki'}` : 'One rep records an actual 1RM. Estimates use 2–10 reps.';
 }
+let suggestions=[],activeSuggestion=-1;
+function closeSuggestions() {
+  $('lift-suggestions').hidden=true;$('lift').setAttribute('aria-expanded','false');
+  $('lift').removeAttribute('aria-activedescendant');activeSuggestion=-1;
+}
+function highlightSuggestion(index) {
+  activeSuggestion=index;
+  [...$('lift-suggestions').children].forEach((option,i)=>option.setAttribute('aria-selected',String(i===index)));
+  if(index>=0){$('lift').setAttribute('aria-activedescendant',`lift-option-${index}`);$('lift-suggestions').children[index].scrollIntoView({block:'nearest'});}
+  else $('lift').removeAttribute('aria-activedescendant');
+}
+function chooseSuggestion(index) {
+  $('lift').value=suggestions[index].name;closeSuggestions();$('lift').focus();
+}
+function showSuggestions() {
+  suggestions=liftSuggestions(records,$('lift').value);activeSuggestion=-1;
+  $('lift').removeAttribute('aria-activedescendant');
+  $('lift-suggestions').replaceChildren(...suggestions.map((suggestion,index)=>{
+    const option=element('li');option.id=`lift-option-${index}`;option.setAttribute('role','option');option.setAttribute('aria-selected','false');
+    option.append(element('span',suggestion.name),element('span',suggestion.source,'hint'));
+    option.addEventListener('pointerdown',event=>event.preventDefault());
+    option.onclick=()=>chooseSuggestion(index);return option;
+  }));
+  $('lift-suggestions').hidden=!suggestions.length;$('lift').setAttribute('aria-expanded',String(!!suggestions.length));
+}
+$('lift').addEventListener('focus',showSuggestions);
+$('lift').addEventListener('input',showSuggestions);
+$('lift').addEventListener('blur',closeSuggestions);
+$('lift').addEventListener('keydown',event=>{
+  if(event.key==='Escape'){event.preventDefault();closeSuggestions();return;}
+  if(event.key==='ArrowDown'||event.key==='ArrowUp') {
+    event.preventDefault();if($('lift-suggestions').hidden)showSuggestions();
+    if(suggestions.length)highlightSuggestion(event.key==='ArrowDown'?(activeSuggestion+1)%suggestions.length:(activeSuggestion<0?suggestions.length-1:(activeSuggestion-1+suggestions.length)%suggestions.length));
+  }
+  if(event.key==='Enter'&&!$('lift-suggestions').hidden&&activeSuggestion>=0){event.preventDefault();chooseSuggestion(activeSuggestion);}
+});
+function beginEdit(record) {
+  if(saving)return;
+  editingRecord={...record};
+  $('entry-title').textContent='Edit lift';$('save-lift').textContent='Save changes';
+  $('cancel-edit').hidden=false;$('edit-note').hidden=false;
+  $('lift').value=record.lift;$('weight').value=record.weight;$('sets').value=record.sets;$('reps').value=record.reps;$('lift-date').value=recordDay(record);
+  previewEntry();$('entry-form').scrollIntoView({behavior:'smooth',block:'start'});$('lift').focus({preventScroll:true});closeSuggestions();
+}
+function finishEdit() {
+  editingRecord=null;$('entry-title').textContent='Log a lift';$('save-lift').textContent='Save lift';
+  $('cancel-edit').hidden=true;$('edit-note').hidden=true;$('entry-form').reset();closeSuggestions();previewEntry();
+}
+$('cancel-edit').onclick=()=>{finishEdit();status('Edit canceled. Saved entry unchanged.');};
 const ANNOUNCEMENT = 'welcome-v1';
 $('announcement').hidden = prefs.dismissedAnnouncement === ANNOUNCEMENT;
 $('dismiss-announcement').onclick=()=>{
@@ -112,13 +163,19 @@ $('settings-back').onclick=()=>{location.hash='';};
 window.addEventListener('hashchange',renderRoute);
 renderRoute();
 $('entry-form').onsubmit=async event=>{
-  event.preventDefault();if(storageBroken) return status('Cannot save while device storage is unreadable. Restore browser data first.',true);
+  event.preventDefault();if(saving)return;
+  if(storageBroken)return status('Cannot save while device storage is unreadable. Restore browser data first.',true);
+  saving=true;$('save-lift').disabled=true;$('cancel-edit').disabled=true;closeSuggestions();
   try {
-    const r=validate({id:crypto.randomUUID(),lift:$('lift').value,weight:Number($('weight').value),sets:Number($('sets').value),reps:Number($('reps').value),createdAt:new Date().toISOString(),performedOn:liftDate($('lift-date').value)});
-    records=await storeRecords([r]);prefs.selected=liftKey(r.lift);render();$('selected-lift').value=prefs.selected;renderNumbers();
-    status(`Saved ${r.lift} · ${fmt(r.weight)} lb · ${r.sets} × ${r.reps} on this device.`);
-    if(navigator.storage?.persist) navigator.storage.persist().catch(()=>{});
-  } catch(error) {fail(error);}
+    const fields={lift:$('lift').value,weight:Number($('weight').value),sets:Number($('sets').value),reps:Number($('reps').value),performedOn:liftDate($('lift-date').value)};
+    const wasEditing=!!editingRecord;
+    const record=validate({...editingRecord,...fields,id:editingRecord?.id||crypto.randomUUID(),createdAt:editingRecord?.createdAt||new Date().toISOString()});
+    records=wasEditing?await updateRecord(editingRecord,fields):await storeRecords([record]);
+    prefs.selected=liftKey(record.lift);$('history-filter').value='';
+    if(wasEditing)finishEdit();render();$('selected-lift').value=prefs.selected;renderNumbers();
+    status(`${wasEditing?'Updated':'Saved'} ${record.lift} · ${fmt(record.weight)} lb · ${record.sets} × ${record.reps} on this device.`);
+    if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
+  }catch(error){fail(error);}finally{saving=false;$('save-lift').disabled=false;$('cancel-edit').disabled=false;}
 };
 for(const id of ['weight','reps']) $(id).addEventListener('input',previewEntry);
 for(const id of ['formula','rounding','basis','selected-lift']) $(id).onchange=()=>{

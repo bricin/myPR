@@ -16,12 +16,12 @@ test('updates refresh HTTP cache and activate without waiting for every tab to c
   assert.ok(w.calls.requests.length>5);assert.ok(w.calls.requests.every(request=>request.cache==='reload'));
 });
 test('legacy upgrade refreshes only myPR pages and preserves unrelated caches',async()=>{
-  const w=worker(['pr-pocket-v3','pr-pocket-v5','pr-pocket-v6','another-app']);await w.run('activate');
-  assert.equal(w.calls.claimed,true);assert.deepEqual(w.calls.deleted,['pr-pocket-v3','pr-pocket-v5']);
+  const w=worker(['pr-pocket-v3','pr-pocket-v5','pr-pocket-v6','pr-pocket-v7','another-app']);await w.run('activate');
+  assert.equal(w.calls.claimed,true);assert.deepEqual(w.calls.deleted,['pr-pocket-v3','pr-pocket-v5','pr-pocket-v6']);
   assert.deepEqual(w.calls.navigated,['https://example.com/myPR/#settings']);
 });
 test('modern updates do not interrupt an unfinished entry with a forced refresh',async()=>{
-  const w=worker(['pr-pocket-v6']);await w.run('activate');assert.deepEqual(w.calls.navigated,[]);
+  const w=worker(['pr-pocket-v7']);await w.run('activate');assert.deepEqual(w.calls.navigated,[]);
 });
 test('offline navigation still serves the cached app shell',async()=>{
   const w=worker();let response;

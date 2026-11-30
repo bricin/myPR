@@ -67,3 +67,22 @@ test('window setting validates and tied recent performances use the later lift',
   const a={...r,id:'tie-early',performedOn:'2026-11-01'},b={...r,id:'tie-later',performedOn:'2026-11-02'};
   const summary=recentSummary([b,a],{reps:5,now:new Date(2026,10,23)});assert.equal(summary.oneRM.record.id,b.id);assert.equal(summary.pr.id,b.id);
 });
+
+test('type-ahead prioritizes history, deduplicates common lifts, and filters anywhere',async()=>{
+  const {liftSuggestions}=await import('../core.js');
+  const history=[{...r,lift:'bench PRESS'},{...r,lift:'Paused squat'},{...r,lift:'BENCH press'}];
+  const choices=liftSuggestions(history);
+  assert.equal(choices[0].name,'BENCH press');assert.equal(choices[0].source,'Your lifts');
+  assert.equal(choices.filter(choice=>liftKey(choice.name)==='bench press').length,1);
+  assert.ok(choices.some(choice=>choice.name==='Deadlift'&&choice.source==='Common lifts'));
+  assert.deepEqual(liftSuggestions(history,'PAUSED').map(choice=>choice.name),['Paused squat']);
+  assert.equal(liftSuggestions(history,'not a lift').length,0);
+});
+test('backup merge retains edited revisions regardless of import order',()=>{
+  const edited={...r,lift:'Front squat',revision:1,updatedAt:'2026-11-30T12:00:00Z'};
+  const normalized=validate(edited);
+  assert.deepEqual(mergeRecords([edited],[r]),[normalized]);assert.deepEqual(mergeRecords([r],[edited]),[normalized]);
+  assert.throws(()=>mergeRecords([edited],[{...edited,lift:'Deadlift'}]),/Conflicting/);
+  assert.deepEqual(parseBackup(JSON.stringify({format:'pr-pocket',version:1,records:[edited,r]})),[normalized]);
+  assert.throws(()=>validate({...r,revision:1}));assert.throws(()=>validate({...r,revision:-1,updatedAt:edited.updatedAt}));
+});

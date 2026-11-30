@@ -16,7 +16,12 @@ export function validate(record) {
   if (!Number.isInteger(record.reps) || record.reps < 1 || record.reps > 100) throw Error('Reps must be 1–100.');
   if (typeof record.createdAt !== 'string' || !Number.isFinite(Date.parse(record.createdAt))) throw Error('Invalid record date.');
   const date = record.performedOn === undefined || record.performedOn === '' ? {} : {performedOn:liftDate(record.performedOn)};
-  return {id: record.id, lift: record.lift.trim().normalize('NFC'), weight: record.weight, sets: record.sets, reps: record.reps, createdAt: new Date(record.createdAt).toISOString(), ...date};
+  let edit = {};
+  if(record.revision !== undefined || record.updatedAt !== undefined) {
+    if(!Number.isSafeInteger(record.revision)||record.revision<1||typeof record.updatedAt!=='string'||!Number.isFinite(Date.parse(record.updatedAt)))throw Error('Invalid edit metadata.');
+    edit={revision:record.revision,updatedAt:new Date(record.updatedAt).toISOString()};
+  }
+  return {id: record.id, lift: record.lift.trim().normalize('NFC'), weight: record.weight, sets: record.sets, reps: record.reps, createdAt: new Date(record.createdAt).toISOString(), ...date, ...edit};
 }
 export const liftKey = lift => lift.trim().normalize('NFC').toLocaleLowerCase('en-US');
 export function estimate(weight, reps, formula = 'epley') {
@@ -30,7 +35,8 @@ export function mergeRecords(...groups) {
   const byId = new Map();
   for (const group of groups) for (const input of group) {
     const r = validate(input), old = byId.get(r.id);
-    if (old && JSON.stringify(old) !== JSON.stringify(r)) throw Error('Conflicting data for record ' + r.id + '. Restore a separate backup or resolve the conflicting backup record.');
+    if(old && (old.revision||0) > (r.revision||0))continue;
+    if (old && (old.revision||0)===(r.revision||0) && JSON.stringify(old) !== JSON.stringify(r)) throw Error('Conflicting data for record ' + r.id + '. Restore a separate backup or resolve the conflicting backup record.');
     byId.set(r.id, r);
   }
   return [...byId.values()].sort((a,b) => recordDay(a).localeCompare(recordDay(b)) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
@@ -67,4 +73,16 @@ export function recentSummary(records, {days=DEFAULT_RECENT_DAYS,formula='epley'
     if(record.reps===reps && (!pr||record.weight>pr.weight||(record.weight===pr.weight&&recordDay(record)>recordDay(pr))))pr=record;
   }
   return {oneRM,pr,records:recent};
+}
+
+export const COMMON_LIFTS = ['Back squat','Bench press','Deadlift','Overhead press','Front squat','Romanian deadlift','Power clean','Pull-up'];
+export function liftSuggestions(records,query='') {
+  const names=new Map();
+  for(const record of [...records].reverse()) {
+    const key=liftKey(record.lift);
+    if(!names.has(key))names.set(key,{name:record.lift,source:'Your lifts'});
+  }
+  for(const name of COMMON_LIFTS)if(!names.has(liftKey(name)))names.set(liftKey(name),{name,source:'Common lifts'});
+  const search=liftKey(query);
+  return [...names.values()].filter(item=>liftKey(item.name).includes(search));
 }

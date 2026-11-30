@@ -32,12 +32,13 @@
   <div class="layout">
     <section class="card entry" aria-labelledby="entry-title"><div class="section-heading"><h2 id="entry-title">Log a lift</h2><span class="tag">LB</span></div>
       <form id="entry-form">
-        <label>Lift<input id="lift" list="lifts" maxlength="60" required placeholder="e.g. Back squat" autocomplete="off"><datalist id="lifts"><option>Back squat</option><option>Bench press</option><option>Deadlift</option><option>Overhead press</option><option>Front squat</option></datalist></label>
+        <div class="lift-combobox"><label for="lift">Lift</label><input id="lift" role="combobox" aria-autocomplete="list" aria-controls="lift-suggestions" aria-expanded="false" maxlength="60" required placeholder="e.g. Back squat" autocomplete="off"><ul id="lift-suggestions" class="lift-suggestions" role="listbox" aria-label="Lift suggestions" hidden></ul></div>
+        <p id="edit-note" class="hint" hidden>Changes apply to this entry. Your other entries stay as recorded.</p>
         <label>Weight <span class="hint">lb · total weight</span><input id="weight" type="number" inputmode="decimal" min="0.01" max="10000" step="any" required placeholder="225"></label>
         <div class="split"><label>Sets<input id="sets" type="number" inputmode="numeric" min="1" max="100" step="1" value="1" required></label><label>Reps<input id="reps" type="number" inputmode="numeric" min="1" max="100" step="1" value="1" required></label></div>
         <label>Date <span class="hint">optional · defaults to today</span><input id="lift-date" type="date"></label>
         <p id="entry-preview" class="hint">One rep records an actual 1RM. Estimates use 2–10 reps.</p>
-        <button class="primary" type="submit">Save lift</button>
+        <button id="save-lift" class="primary" type="submit">Save lift</button><button id="cancel-edit" class="secondary cancel-edit" type="button" hidden>Cancel edit</button>
       </form>
     </section>
     <section class="card numbers" aria-labelledby="numbers-title"><div class="section-heading"><h2 id="numbers-title">Your numbers</h2><span class="tag">1RM</span></div>

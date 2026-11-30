@@ -1,4 +1,4 @@
-const CACHE = 'pr-pocket-v6';
+const CACHE = 'pr-pocket-v7';
 const FILES = ['./','./index.html','./style.css','./app.js','./core.js','./storage.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting()));
@@ -6,8 +6,8 @@ self.addEventListener('install',event=>{
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     const keys=await caches.keys();
-    // Older pages have no update UI. Migrate them once without touching lift storage.
-    const legacy=keys.some(key=>/^pr-pocket-v[1-5]$/.test(key));
+    // Migrate pre-editing pages once so old code cannot strip edit revisions.
+    const legacy=keys.some(key=>/^pr-pocket-v[1-6]$/.test(key));
     await Promise.all(keys.filter(key=>key.startsWith('pr-pocket-')&&key!==CACHE).map(key=>caches.delete(key)));
     await self.clients.claim();
     if(legacy) {

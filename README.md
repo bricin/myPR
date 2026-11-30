@@ -42,9 +42,13 @@ The percentage chart defaults to Recent 1RM for a new installation, with all-tim
 - Actual and estimated PRs are tracked separately per case-insensitive, trimmed lift name. Changing formula recalculates all estimated milestones. A tied best is not a new PR. The first qualifying entry is a PR.
 - Percentage chart uses the explicitly selected actual or estimated best, at 50–105% in 5% steps. Rounding is to nearest 2.5, 5, or 10 **total** pounds (not each side), with halfway values rounded up. Displayed estimates use one decimal; percentages use the unrounded estimate.
 
+## Lift suggestions
+
+Focus or type in Lift to see previous lift names first, followed by a short common-lift list. Matching is case-insensitive and supports words anywhere in the name. History and common names are deduplicated. Use touch/click, or Up/Down and Enter; Escape closes suggestions. Custom lift names are always accepted. Correcting the last entry with a misspelled name removes that spelling from future suggestions.
+
 ## Data and backups
 
-Records use immutable UUIDs and UTC creation timestamps. The optional lift date is stored as a calendar date, unchanged across time zones; blank means today on the device at save time. Old backups without a lift date continue to work. History and milestones use the lift date. Entries are currently append-only; editing/deletion is outside this version.
+Records use immutable UUIDs and UTC creation timestamps. The optional lift date is stored as a calendar date, unchanged across time zones; blank means today on the device at save time. Old backups without a lift date continue to work. History and milestones use the lift date. Use Edit on a record to correct its lift name, weight, sets, reps, or date. Save changes updates that entry in place; Cancel edit leaves it unchanged. Renaming one entry does not rename other entries. Recent and all-time metrics recalculate after edits. Each edit preserves the original ID and creation time and increments its revision; restoring an older backup cannot undo a newer edit. Concurrent conflicting edits at the same revision stop the merge rather than silently overwriting data.
 
 Settings → Save backup to Files exports a JSON file. Choose **iCloud Drive** in Files/Finder if you want that file stored in iCloud. Browsers without a share/save dialog download it; move the file yourself. This is manual backup, not automatic iCloud syncing. The app cannot verify whether iCloud has finished uploading a shared file.
 
@@ -56,7 +60,7 @@ History is stored in one atomic localStorage document. Web Locks serialize saves
 
 History and backup files are plaintext. There are no external scripts, account connections, remote data writes, or telemetry. Serve over HTTPS. Cloud storage decisions are deferred while the UI is developed.
 
-The service worker caches the app shell. Increment CACHE in sw.js for changes and publish files together. A new worker downloads fresh shell files and activates without waiting for every tab to close. Existing versions with update support show an Update ready notice and Reload app button, allowing you to save unfinished form input first. Versions 1–5 receive a one-time automatic page refresh when upgrading because those pages lack an update notice. Returning to the app also checks for updates. Updating the app shell never clears saved lift history or preferences.
+The service worker caches the app shell. Increment CACHE in sw.js for changes and publish files together. A new worker downloads fresh shell files and activates without waiting for every tab to close. Existing versions with update support show an Update ready notice and Reload app button, allowing you to save unfinished form input first. Versions 1–6 receive a one-time automatic page refresh when upgrading, so older code cannot discard the edit revisions introduced in version 7. Returning to the app also checks for updates. Updating the app shell never clears saved lift history or preferences.
 
 ## Verification
 
